@@ -28,6 +28,9 @@ struct DetailView: View {
                     showsTitles: false
                 ) { _ in }
             }
+            // The row would otherwise take all the height that is left, which pushes the title to the top edge and
+            // cuts the summary to one line.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 40)
         }
         .foregroundStyle(Color.white)
