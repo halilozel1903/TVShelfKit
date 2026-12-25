@@ -95,10 +95,7 @@ public struct ShelfBrowser<Artwork: View>: View {
         .scrollClipDisabled()
         .modifier(DefaultShelfFocusModifier(binding: $focus, id: initialFocus, userInitiated: false))
         .task {
-            guard let initialFocus else { return }
-            // Give the focus engine a moment to settle on the first screen before moving focus.
-            try? await Task.sleep(for: .milliseconds(400))
-            focus = initialFocus
+            if let initialFocus { await moveFocus(to: initialFocus) }
         }
         .onChange(of: focus) { _, newValue in
             if let newValue {
@@ -107,6 +104,28 @@ public struct ShelfBrowser<Artwork: View>: View {
                 tracker.handle(.leaveItem)
             }
             onFocusChange?(newValue.flatMap { item(for: $0) })
+        }
+    }
+
+    /// Moves focus to `target` once the first screen is ready for it.
+    ///
+    /// A request made before the focus engine has placed its own first focus is dropped, and on a slow
+    /// device that can take seconds. So this waits for focus to appear, and asks again until it sticks.
+    private func moveFocus(to target: ShelfFocusID) async {
+        do {
+            try await Task.sleep(for: .milliseconds(400))
+            // Up to about 5 more seconds. Without a focus engine nothing ever gets focus: ask anyway after that.
+            for _ in 0..<20 where focus == nil && tracker.phase == .idle {
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            for _ in 0..<8 {
+                focus = target
+                try await Task.sleep(for: .milliseconds(300))
+                // Focus stayed on the card, or the viewer already moved on to another one.
+                if focus != nil { return }
+            }
+        } catch {
+            // The screen went away.
         }
     }
 
